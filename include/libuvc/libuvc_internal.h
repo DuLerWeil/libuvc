@@ -12,8 +12,17 @@
 #include <pthread.h>
 #include <signal.h>
 #include <libusb.h>
+#include "utilbase.h"
 #include "utlist.h"
 
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/** Converts an unaligned 8-byte little-endian integer into an int64 */
+#define QW_TO_LONG(p) \
+ ((p)[0] | ((p)[1] << 8) | ((p)[2] << 16) | ((p)[3] << 24) \
+  | ((uint64_t)(p)[4] << 32) | ((uint64_t)(p)[5] << 40) \
+  | ((uint64_t)(p)[6] << 48) | ((uint64_t)(p)[7] << 56))
 /** Converts an unaligned four-byte little-endian integer into an int32 */
 #define DW_TO_INT(p) ((p)[0] | ((p)[1] << 8) | ((p)[2] << 16) | ((p)[3] << 24))
 /** Converts an unaligned two-byte little-endian integer into an int16 */
@@ -28,6 +37,16 @@
   (p)[1] = (i) >> 8; \
   (p)[2] = (i) >> 16; \
   (p)[3] = (i) >> 24;
+/** Converts an int64 into an unaligned 8-byte little-endian integer */
+#define LONG_TO_QW(i, p) \
+  (p)[0] = (i); \
+  (p)[1] = (i) >> 8; \
+  (p)[2] = (i) >> 16; \
+  (p)[3] = (i) >> 24; \
+  (p)[4] = (i) >> 32; \
+  (p)[5] = (i) >> 40; \
+  (p)[6] = (i) >> 48; \
+  (p)[7] = (i) >> 56;
 
 /** Selects the nth item in a doubly linked list. n=-1 selects the last item. */
 #define DL_NTH(head, out, n) \
@@ -222,13 +241,24 @@ typedef struct uvc_device_info {
   scheduled (if we have root).
   Default number of transfer buffers can be overwritten by defining
   this macro.
+  We could/should change this to allow reduce it to, say, 100 by default
+  and then allow the user to change the number of buffers as required.
  */
 #ifndef LIBUVC_NUM_TRANSFER_BUFS
 #define LIBUVC_NUM_TRANSFER_BUFS 100
 #endif
 
+/*
+ Make a limit number of packets per transfer.
+ Big number may cause error (libusb: error [submit_iso_transfer] submiturb failed, errno=12)
+ */
+#ifndef LIBUVC_PACKETS_PER_TRANSFER_MAX
+#define LIBUVC_PACKETS_PER_TRANSFER_MAX 8
+#endif
+
 
 struct uvc_stream_handle {
+
   struct uvc_device_handle *devh;
   struct uvc_stream_handle *prev, *next;
   struct uvc_streaming_interface *stream_if;
