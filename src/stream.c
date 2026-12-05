@@ -1263,7 +1263,8 @@ uvc_error_t uvc_stream_start(
       libusb_fill_iso_transfer(
         transfer, strmh->devh->usb_devh, format_desc->parent->bEndpointAddress,
         strmh->transfer_bufs[transfer_id],
-        total_transfer_size, packets_per_transfer, _uvc_stream_callback, (void*) strmh, 5000);
+        total_transfer_size, packets_per_transfer, _uvc_stream_callback, (void*) strmh,
+        LIBUSB_FILL_TRANSFER_TIMEOUT);
 
       libusb_set_iso_packet_lengths(transfer, endpoint_bytes_per_packet);
     }
@@ -1278,7 +1279,7 @@ uvc_error_t uvc_stream_start(
           format_desc->parent->bEndpointAddress,
           strmh->transfer_bufs[transfer_id],
           strmh->cur_ctrl.dwMaxPayloadTransferSize, _uvc_stream_callback,
-          ( void* ) strmh, 5000 );
+          ( void* ) strmh, LIBUSB_FILL_TRANSFER_TIMEOUT );
     }
   }
 
@@ -1432,8 +1433,9 @@ void _uvc_populate_frame(uvc_stream_handle_t *strmh) {
   frame->capture_time_finished = strmh->capture_time_finished;
 
   /* copy the image data from the hold buffer to the frame (unnecessary extra buf?) */
-  if (frame->data_bytes < strmh->hold_bytes) {
+  if (frame->capacity_bytes < strmh->hold_bytes) {
     frame->data = realloc(frame->data, strmh->hold_bytes);
+    frame->capacity_bytes = strmh->hold_bytes;
   }
   frame->data_bytes = strmh->hold_bytes;
   memcpy(frame->data, strmh->holdbuf, frame->data_bytes);

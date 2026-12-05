@@ -86,8 +86,12 @@ YUV stream from a UVC device such as a standard webcam.
 void *_uvc_handle_events(void *arg) {
   uvc_context_t *ctx = (uvc_context_t *) arg;
 
+  struct timeval tv;
+  tv.tv_sec = LIBUSB_HANDLE_EVENTS_TIMEOUT;
+  tv.tv_usec = 0;
+
   while (!ctx->kill_handler_thread)
-    libusb_handle_events_completed(ctx->usb_ctx, &ctx->kill_handler_thread);
+    libusb_handle_events_timeout_completed(ctx->usb_ctx, &tv, &ctx->kill_handler_thread);
   return NULL;
 }
 
